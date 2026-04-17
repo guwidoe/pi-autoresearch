@@ -457,7 +457,10 @@ interface AutoresearchConfig {
   maxIterations?: number;
   workingDir?: string;
   autoCompactResume?: boolean;
+  maxAutoResumeTurns?: number;
 }
+
+const DEFAULT_MAX_AUTORESUME_TURNS = 20;
 
 /** Read autoresearch.config.json from the given directory (always ctx.cwd) */
 function readConfig(cwd: string): AutoresearchConfig {
@@ -480,6 +483,11 @@ function readMaxExperiments(cwd: string): number | null {
 
 function readAutoCompactResume(cwd: string): boolean {
   return readConfig(cwd).autoCompactResume === true;
+}
+
+function readMaxAutoResumeTurns(cwd: string): number {
+  const value = readConfig(cwd).maxAutoResumeTurns;
+  return typeof value === "number" && value > 0 ? Math.floor(value) : DEFAULT_MAX_AUTORESUME_TURNS;
 }
 
 /**
@@ -986,7 +994,6 @@ function renderDashboardLines(
 // ---------------------------------------------------------------------------
 
 export default function autoresearchExtension(pi: ExtensionAPI) {
-  const MAX_AUTORESUME_TURNS = 20;
   const BENCHMARK_GUARDRAIL =
     "Be careful not to overfit to the benchmarks and do not cheat on the benchmarks.";
 
@@ -1343,6 +1350,7 @@ export default function autoresearchExtension(pi: ExtensionAPI) {
   // Clear running experiment state when agent stops; check ideas file for continuation
   pi.on("agent_end", async (_event, ctx) => {
     const runtime = getRuntime(ctx);
+    const maxAutoResumeTurns = readMaxAutoResumeTurns(ctx.cwd);
     runtime.runningExperiment = null;
     if (overlayTui) overlayTui.requestRender();
 
@@ -1357,9 +1365,9 @@ export default function autoresearchExtension(pi: ExtensionAPI) {
     if (now - runtime.lastAutoResumeTime < 5 * 60 * 1000) return;
     runtime.lastAutoResumeTime = now;
 
-    if (runtime.autoResumeTurns >= MAX_AUTORESUME_TURNS) {
+    if (runtime.autoResumeTurns >= maxAutoResumeTurns) {
       ctx.ui.notify(
-        `Autoresearch auto-resume limit reached (${MAX_AUTORESUME_TURNS} turns)`,
+        `Autoresearch auto-resume limit reached (${maxAutoResumeTurns} turns)`,
         "info"
       );
       return;
@@ -1602,11 +1610,12 @@ export default function autoresearchExtension(pi: ExtensionAPI) {
       advanceIterationTracking(runtime, ctx);
       if (isContextExhausted(runtime, ctx)) {
         if (readAutoCompactResume(ctx.cwd)) {
-          if (runtime.autoResumeTurns >= MAX_AUTORESUME_TURNS) {
+          const maxAutoResumeTurns = readMaxAutoResumeTurns(ctx.cwd);
+          if (runtime.autoResumeTurns >= maxAutoResumeTurns) {
             runtime.autoresearchMode = false;
             ctx.abort();
             return {
-              content: [{ type: "text", text: `🛑 Context window almost full, but autoresearch auto-resume limit reached (${MAX_AUTORESUME_TURNS}). Start a new pi session to continue.` }],
+              content: [{ type: "text", text: `🛑 Context window almost full, but autoresearch auto-resume limit reached (${maxAutoResumeTurns}). Start a new pi session to continue.` }],
               details: {},
             };
           }

@@ -192,7 +192,8 @@ Create `autoresearch.config.json` in your pi session directory to customize beha
 {
   "workingDir": "/path/to/project",
   "maxIterations": 50,
-  "autoCompactResume": true
+  "autoCompactResume": true,
+  "maxAutoResumeTurns": 100
 }
 ```
 
@@ -201,6 +202,7 @@ Create `autoresearch.config.json` in your pi session directory to customize beha
 | `workingDir` | string | Override the directory for all autoresearch operations — file I/O, command execution, and git. Supports absolute or relative paths (resolved against the pi session cwd). The config file itself always stays in the session cwd. Fails if the directory doesn't exist. |
 | `maxIterations` | number | Maximum experiments before auto-stopping. The agent is told to stop and won't run more experiments until a new segment is initialized. |
 | `autoCompactResume` | boolean | When `true`, autoresearch keeps the context-exhaustion guard but proactively triggers compaction and auto-resumes the loop instead of stopping and asking for a fresh session. Default: `false` to preserve the original explicit handoff behavior. |
+| `maxAutoResumeTurns` | number | Maximum number of automatic resumes triggered by autoresearch after compaction/context exhaustion. Defaults to `20` when omitted. Set a higher value for longer unattended runs. |
 
 ---
 
